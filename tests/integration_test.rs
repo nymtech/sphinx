@@ -481,4 +481,54 @@ mod create_and_process_surb {
         let sealed = deliver(packet, &hops, &recipient_sk);
         assert_eq!(message, recovery_b.recover_plaintext(sealed).unwrap());
     }
+
+    #[test]
+    fn single_seed_surb_reply_built_from_its_parts_is_recovered_by_its_creator() {
+        use sphinx_packet::header::SphinxHeader;
+        use sphinx_packet::payload::Payload;
+
+        let (mix1_sk, mix1_pk) = keygen();
+        let (mix2_sk, mix2_pk) = keygen();
+        let (mix3_sk, mix3_pk) = keygen();
+        let (gateway_sk, gateway_pk) = keygen();
+        let (recipient_sk, recipient_pk) = keygen();
+        let route = vec![
+            node(1, mix1_pk),
+            node(2, mix2_pk),
+            node(3, mix3_pk),
+            node(4, gateway_pk),
+            node(5, recipient_pk),
+        ];
+        let delays = delays::generate_from_average_duration(route.len(), Duration::from_millis(10));
+        let destination = Destination::new(
+            DestinationAddressBytes::from_bytes([5u8; DESTINATION_ADDRESS_LENGTH]),
+            [9u8; IDENTIFIER_LENGTH],
+        );
+        let (surb, recovery) =
+            SURBMaterial::new(route, delays, destination, SINGLE_SEED_SURB_VERSION)
+                .construct_recoverable_SURB()
+                .unwrap();
+
+        let (header, first_hop, seeds) = surb.into_parts();
+        assert_eq!(
+            NodeAddressBytes::from_bytes([1u8; NODE_ADDRESS_LENGTH]),
+            first_hop
+        );
+        assert_eq!(1, seeds.len());
+
+        // the header travels to the reply's sender as bytes, without the SURB around it
+        let header = SphinxHeader::from_bytes(&header.to_bytes()).unwrap();
+        let message = vec![42u8; 160];
+        let packet = SphinxPacket {
+            header,
+            payload: Payload::encapsulate_message(&message, &seeds, DEFAULT_PAYLOAD_SIZE).unwrap(),
+        };
+
+        let sealed = deliver(
+            packet,
+            &[&mix1_sk, &mix2_sk, &mix3_sk, &gateway_sk],
+            &recipient_sk,
+        );
+        assert_eq!(message, recovery.recover_plaintext(sealed).unwrap());
+    }
 }
