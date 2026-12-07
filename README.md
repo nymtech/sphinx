@@ -67,6 +67,10 @@ removed processing and creation of packets with undefined operations
 - `SURBMaterial::new` takes the version explicitly
 - every panic in the header-construction chain becomes a `Result`
 
+#### v0.8.1
+
+- added `SURB::into_parts`, taking a `SURB` apart into its header, first hop's address and payload key seed(s)
+
 ### Benchmarks
 
 To run benchmarks, use:

@@ -12,8 +12,9 @@ use header::{BuiltHeader, SphinxHeader, HEADER_SIZE};
 use std::fmt;
 use x25519_dalek::StaticSecret;
 
-mod recovery;
 pub use recovery::SurbReplyRecovery;
+
+mod recovery;
 
 /// A Single Use Reply Block (SURB): a pre-computed Sphinx header, the address of the first hop
 /// of its route, and the payload key seed(s) whoever uses the SURB must layer-encrypt the
@@ -291,6 +292,15 @@ impl SURB {
     /// Number of payload key seeds carried: the route length for 259 SURBs, `1` for 260 SURBs.
     pub fn materials_count(&self) -> usize {
         self.payload_key_seeds.len()
+    }
+
+    /// The header, the first hop's address and the payload key seed(s), seeds in route order.
+    pub fn into_parts(self) -> (SphinxHeader, NodeAddressBytes, Vec<PayloadKeySeed>) {
+        (
+            self.SURB_header,
+            self.first_hop_address,
+            self.payload_key_seeds,
+        )
     }
 }
 
